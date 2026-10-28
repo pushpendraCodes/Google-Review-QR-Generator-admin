@@ -64,6 +64,7 @@ export interface QRReviewProfile {
   highlights?: string[];
   staff?: string[];
   tone?: "friendly" | "professional" | "enthusiastic";
+  languages?: string[];
   updatedAt?: string | null;
 }
 

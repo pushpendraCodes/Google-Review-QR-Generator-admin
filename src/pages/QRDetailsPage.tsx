@@ -178,6 +178,30 @@ const TONE_LABELS: Record<NonNullable<QRReviewProfile['tone']>, string> = {
   enthusiastic: 'Enthusiastic',
 };
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: 'English',
+  hi: 'Hindi',
+  hinglish: 'Hinglish',
+  mr: 'Marathi',
+  bn: 'Bengali',
+  ta: 'Tamil',
+  te: 'Telugu',
+  gu: 'Gujarati',
+  kn: 'Kannada',
+  ml: 'Malayalam',
+  pa: 'Punjabi',
+  ur: 'Urdu',
+  zh: 'Mandarin Chinese',
+  es: 'Spanish',
+  fr: 'French',
+  ar: 'Arabic',
+  pt: 'Portuguese',
+  ru: 'Russian',
+  de: 'German',
+  ja: 'Japanese',
+  id: 'Indonesian',
+};
+
 const ProfileChips = ({ label, items }: { label: string; items: string[] }) => (
   <div>
     <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-gray-400">{label}</p>
@@ -234,6 +258,11 @@ const AIReviewProfileCard = ({ profile, owner }: { profile?: QRReviewProfile; ow
               </p>
             </div>
           </div>
+
+          <ProfileChips
+            label="Review languages"
+            items={(profile?.languages?.length ? profile.languages : ['en', 'hi', 'hinglish', 'mr']).map((l) => LANGUAGE_LABELS[l] ?? l)}
+          />
 
           {profile?.description && (
             <div>
