@@ -338,18 +338,18 @@ const EnquiriesPage = () => {
             />
           </div>
 
-          <FetchBar show={isFetching && !isLoading} />
+          <FetchBar active={isFetching && !isLoading} />
 
           <div className="space-y-3 p-5">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton h-28 rounded-2xl" />)
             ) : isError ? (
-              <ErrorState message={apiErrorMessage(error, 'Failed to load enquiries')} onRetry={refetch} />
+              <ErrorState text={apiErrorMessage(error, 'Failed to load enquiries')} onRetry={refetch} />
             ) : enquiries.length === 0 ? (
               <EmptyState
                 icon={MailOpen}
                 title={hasFilters ? 'No matching enquiries' : 'No enquiries yet'}
-                description={
+                hint={
                   hasFilters
                     ? 'Try clearing search or status filters.'
                     : 'New contact form submissions will show up here.'
