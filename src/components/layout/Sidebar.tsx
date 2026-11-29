@@ -3,7 +3,7 @@ import {
   Users,
   IndianRupee,
   QrCode,
-  MessageSquareHeart,
+  Inbox,
   Settings,
   LogOut,
   PanelLeftClose,
@@ -41,7 +41,7 @@ const MENU_ITEMS: { group: string; items: NavItem[] }[] = [
     items: [
       { name: 'Users', icon: Users, path: '/users' },
       { name: 'QR codes', icon: QrCode, path: '/qr-codes' },
-      { name: 'Platform reviews', icon: MessageSquareHeart, path: '/reviews' },
+      { name: 'Enquiries', icon: Inbox, path: '/enquiries' },
     ],
   },
   {

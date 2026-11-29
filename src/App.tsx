@@ -7,7 +7,7 @@ import UserDetailsPage from './pages/UserDetailsPage';
 import RevenuePage from './pages/RevenuePage';
 import QRCodesPage from './pages/QRCodesPage';
 import QRDetailsPage from './pages/QRDetailsPage';
-import ReviewsPage from './pages/ReviewsPage';
+import EnquiriesPage from './pages/EnquiriesPage';
 import AlertsPage from './pages/AlertsPage';
 import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
@@ -63,7 +63,7 @@ function App() {
                     <Route path="/revenue" element={<RevenuePage />} />
                     <Route path="/qr-codes" element={<QRCodesPage />} />
                     <Route path="/qr-codes/:id" element={<QRDetailsPage />} />
-                    <Route path="/reviews" element={<ReviewsPage />} />
+                    <Route path="/enquiries" element={<EnquiriesPage />} />
                     <Route path="/alerts" element={<AlertsPage />} />
                     <Route path="/settings" element={<SettingsPage />} />
                     <Route path="*" element={<Navigate to="/" />} />

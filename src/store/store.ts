@@ -5,8 +5,8 @@ import { adminDashboardApi } from "./api/adminDashboardApi";
 import { adminUsersApi } from "./api/adminUsersApi";
 import { adminRevenueApi } from "./api/adminRevenueApi";
 import { adminQRCodesApi } from "./api/adminQRCodesApi";
-import { adminPlatformReviewsApi } from "./api/adminPlatformReviewsApi";
 import { adminSettingsApi } from "./api/adminSettingsApi";
+import { adminEnquiriesApi } from "./api/adminEnquiriesApi";
 
 export const store = configureStore({
   reducer: {
@@ -16,8 +16,8 @@ export const store = configureStore({
     [adminUsersApi.reducerPath]: adminUsersApi.reducer,
     [adminRevenueApi.reducerPath]: adminRevenueApi.reducer,
     [adminQRCodesApi.reducerPath]: adminQRCodesApi.reducer,
-    [adminPlatformReviewsApi.reducerPath]: adminPlatformReviewsApi.reducer,
     [adminSettingsApi.reducerPath]: adminSettingsApi.reducer,
+    [adminEnquiriesApi.reducerPath]: adminEnquiriesApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(
@@ -26,8 +26,8 @@ export const store = configureStore({
       adminUsersApi.middleware,
       adminRevenueApi.middleware,
       adminQRCodesApi.middleware,
-      adminPlatformReviewsApi.middleware,
-      adminSettingsApi.middleware
+      adminSettingsApi.middleware,
+      adminEnquiriesApi.middleware
     ),
 });
 
