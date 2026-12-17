@@ -24,11 +24,14 @@ import {
   Globe,
   AlertTriangle,
   Sparkles,
+  Plus,
+  X,
 } from 'lucide-react';
 import {
   useGetQRCodeQuery,
   useListQRScansQuery,
   useSetQRActiveMutation,
+  useUpdateReviewProfileMutation,
   type QRDetails,
   type QRReviewProfile,
 } from '../store/api/adminQRCodesApi';
@@ -178,6 +181,12 @@ const TONE_LABELS: Record<NonNullable<QRReviewProfile['tone']>, string> = {
   enthusiastic: 'Enthusiastic',
 };
 
+const REVIEW_LANGUAGES = [
+  'en', 'hi', 'hinglish', 'mr', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'pa', 'ur',
+  'zh', 'es', 'fr', 'ar', 'pt', 'ru', 'de', 'ja', 'id',
+] as const;
+const DEFAULT_LANGUAGES = ['en', 'hi', 'hinglish', 'mr'];
+
 const LANGUAGE_LABELS: Record<string, string> = {
   en: 'English',
   hi: 'Hindi',
@@ -215,8 +224,93 @@ const ProfileChips = ({ label, items }: { label: string; items: string[] }) => (
   </div>
 );
 
+const fieldCls =
+  'w-full rounded-xl border border-[#E3EEE7] bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-[#1A6B45] focus:ring-2 focus:ring-[#1A6B45]/15';
+
+const blankProfile = (profile?: QRReviewProfile): QRReviewProfile => ({
+  category: profile?.category || '',
+  description: profile?.description || '',
+  services: (profile?.services || []).map((s) => ({ name: s.name, detail: s.detail || '' })),
+  highlights: [...(profile?.highlights || [])],
+  staff: [...(profile?.staff || [])],
+  tone: profile?.tone || 'friendly',
+  languages: profile?.languages?.length ? [...profile.languages] : [...DEFAULT_LANGUAGES],
+});
+
+const TagEditor = ({
+  label,
+  hint,
+  values,
+  max,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  values: string[];
+  max: number;
+  onChange: (next: string[]) => void;
+}) => {
+  const [draft, setDraft] = useState('');
+  const add = () => {
+    const text = draft.trim();
+    if (!text) return;
+    if (values.some((v) => v.toLowerCase() === text.toLowerCase())) {
+      setDraft('');
+      return;
+    }
+    if (values.length >= max) return;
+    onChange([...values, text]);
+    setDraft('');
+  };
+
+  return (
+    <div>
+      <p className="text-xs font-medium text-gray-600">{label}</p>
+      <p className="mb-2 text-[11px] text-gray-400">{hint}</p>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {values.map((item) => (
+          <span key={item} className="inline-flex items-center gap-1 rounded-full border border-[#E3EEE7] bg-[#F7FAF8] px-2.5 py-1 text-xs text-gray-700">
+            {item}
+            <button type="button" onClick={() => onChange(values.filter((v) => v !== item))} className="text-gray-400 hover:text-red-500" aria-label={`Remove ${item}`}>
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input
+          value={draft}
+          maxLength={40}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              add();
+            }
+          }}
+          placeholder="Type and press Enter"
+          className={fieldCls}
+        />
+        <button type="button" onClick={add} disabled={values.length >= max} className="rounded-xl border border-[#E3EEE7] px-3 text-xs font-semibold text-[#1A6B45] disabled:opacity-40">
+          Add
+        </button>
+      </div>
+    </div>
+  );
+};
+
 /** Personalised AI review setup (services/highlights/staff); questions only show to customers on an active Pro/Agency plan. */
-const AIReviewProfileCard = ({ profile, owner }: { profile?: QRReviewProfile; owner?: QRDetails['qr']['owner'] }) => {
+const AIReviewProfileCard = ({
+  qrId,
+  profile,
+  owner,
+  onNotice,
+}: {
+  qrId: string;
+  profile?: QRReviewProfile;
+  owner?: QRDetails['qr']['owner'];
+  onNotice: (n: Notice) => void;
+}) => {
   const services = profile?.services ?? [];
   const highlights = profile?.highlights ?? [];
   const staff = profile?.staff ?? [];
@@ -224,6 +318,9 @@ const AIReviewProfileCard = ({ profile, owner }: { profile?: QRReviewProfile; ow
   const planAllows =
     (owner?.plan === 'pro' || owner?.plan === 'agency') &&
     (!owner?.planExpiresAt || new Date(owner.planExpiresAt) > new Date());
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<QRReviewProfile>(() => blankProfile(profile));
+  const [saveProfile, { isLoading: isSaving }] = useUpdateReviewProfileMutation();
 
   const status = !configured
     ? null
@@ -231,14 +328,189 @@ const AIReviewProfileCard = ({ profile, owner }: { profile?: QRReviewProfile; ow
       ? { text: 'Live on review page', cls: 'bg-emerald-50 text-emerald-700' }
       : { text: 'Saved · plan inactive', cls: 'bg-amber-50 text-amber-700' };
 
+  const openEditor = () => {
+    setForm(blankProfile(profile));
+    setEditing(true);
+  };
+
+  const save = async () => {
+    const languages = (form.languages || []).filter((l) => REVIEW_LANGUAGES.includes(l as (typeof REVIEW_LANGUAGES)[number]));
+    if (!languages.length) {
+      onNotice({ type: 'error', text: 'Keep at least one review language' });
+      return;
+    }
+    try {
+      await saveProfile({
+        id: qrId,
+        profile: {
+          ...form,
+          languages,
+          services: (form.services || []).filter((s) => s.name.trim()).map((s) => ({ name: s.name.trim(), detail: s.detail?.trim() || '' })),
+        },
+      }).unwrap();
+      setEditing(false);
+      onNotice({ type: 'success', text: 'AI review profile saved' });
+    } catch (err) {
+      onNotice({ type: 'error', text: apiErrorMessage(err, 'Failed to save AI review profile') });
+    }
+  };
+
   return (
     <Card
       title="AI review profile"
       icon={Sparkles}
       delay={200}
-      action={status && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.cls}`}>{status.text}</span>}
+      action={
+        <div className="flex items-center gap-2">
+          {status && !editing && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.cls}`}>{status.text}</span>}
+          {editing ? (
+            <>
+              <button type="button" onClick={() => setEditing(false)} className="rounded-lg px-2.5 py-1 text-xs font-semibold text-gray-500 hover:bg-gray-100">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => void save()}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#1A6B45] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Save
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={openEditor} className="rounded-lg bg-[#E8F5EE] px-2.5 py-1 text-xs font-semibold text-[#1A6B45] hover:bg-[#d7efe3]">
+              {configured ? 'Edit' : 'Set up'}
+            </button>
+          )}
+        </div>
+      }
     >
-      {!configured ? (
+      {editing ? (
+        <div className="space-y-4">
+          <p className="text-xs text-gray-400">
+            Customers see these questions only while the owner is on an active Pro or Agency plan. Other plans keep the profile saved and show generic suggestions.
+          </p>
+          <input
+            value={form.category || ''}
+            maxLength={60}
+            onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+            placeholder="Category, e.g. Computer institute"
+            className={fieldCls}
+          />
+          <textarea
+            value={form.description || ''}
+            maxLength={500}
+            rows={3}
+            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            placeholder="One or two lines about the business"
+            className={`${fieldCls} resize-none`}
+          />
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-gray-600">Tone</p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(TONE_LABELS) as NonNullable<QRReviewProfile['tone']>[]).map((tone) => (
+                <button
+                  key={tone}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, tone }))}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${form.tone === tone ? 'bg-[#1A3A2E] text-white' : 'bg-[#F4F7F4] text-gray-600'}`}
+                >
+                  {TONE_LABELS[tone]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-gray-600">Review languages</p>
+            <div className="flex flex-wrap gap-1.5">
+              {REVIEW_LANGUAGES.map((lang) => {
+                const on = (form.languages || []).includes(lang);
+                return (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() =>
+                      setForm((f) => {
+                        const current = f.languages?.length ? f.languages : [...DEFAULT_LANGUAGES];
+                        const next = on ? current.filter((l) => l !== lang) : REVIEW_LANGUAGES.filter((l) => l === lang || current.includes(l));
+                        return { ...f, languages: next.length ? [...next] : current };
+                      })
+                    }
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${on ? 'bg-[#E8F5EE] text-[#1A6B45]' : 'bg-[#F4F7F4] text-gray-500'}`}
+                  >
+                    {LANGUAGE_LABELS[lang]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-gray-600">Services</p>
+            <p className="mb-2 text-[11px] text-gray-400">Customers pick which ones they used. Detail is optional and only for the AI.</p>
+            <div className="space-y-2">
+              {(form.services || []).map((service, index) => (
+                <div key={index} className="flex gap-2">
+                  <input
+                    value={service.name}
+                    maxLength={60}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        services: (f.services || []).map((s, i) => (i === index ? { ...s, name: e.target.value } : s)),
+                      }))
+                    }
+                    placeholder="Service name"
+                    className={fieldCls}
+                  />
+                  <input
+                    value={service.detail || ''}
+                    maxLength={140}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        services: (f.services || []).map((s, i) => (i === index ? { ...s, detail: e.target.value } : s)),
+                      }))
+                    }
+                    placeholder="Detail (optional)"
+                    className={fieldCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, services: (f.services || []).filter((_, i) => i !== index) }))}
+                    className="rounded-xl px-2 text-gray-400 hover:bg-red-50 hover:text-red-500"
+                    aria-label="Remove service"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={(form.services || []).length >= 30}
+              onClick={() => setForm((f) => ({ ...f, services: [...(f.services || []), { name: '', detail: '' }] }))}
+              className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1A6B45] disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add service
+            </button>
+          </div>
+          <TagEditor
+            label="Highlights"
+            hint="What customers usually praise. Shown first in “What did you like?”"
+            values={form.highlights || []}
+            max={15}
+            onChange={(highlights) => setForm((f) => ({ ...f, highlights }))}
+          />
+          <TagEditor
+            label="Staff"
+            hint="Names the customer can thank. The AI will not invent other names."
+            values={form.staff || []}
+            max={20}
+            onChange={(staffNames) => setForm((f) => ({ ...f, staff: staffNames }))}
+          />
+        </div>
+      ) : !configured ? (
         <p className="text-sm text-gray-400">Not set up. Customers get generic AI review suggestions.</p>
       ) : (
         <div className="space-y-4">
@@ -515,7 +787,7 @@ const QRDetailsPage = () => {
             </div>
           )}
 
-          <AIReviewProfileCard profile={qr.reviewProfile} owner={qr.owner} />
+          <AIReviewProfileCard qrId={qr._id} profile={qr.reviewProfile} owner={qr.owner} onNotice={setNotice} />
 
           <Card title="Scan activity" icon={Activity} delay={220} action={<span className="text-xs text-gray-400">Last 30 days</span>}>
             <TrendChart data={scanSeries} color="#10B981" label="Scans" height={220} />

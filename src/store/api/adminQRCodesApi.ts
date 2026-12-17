@@ -121,6 +121,13 @@ export const adminQRCodesApi = createApi({
       query: ({ id, isActive }) => ({ url: `/qrcodes/${id}/active`, method: "PATCH", body: { isActive } }),
       invalidatesTags: (_r, _e, { id }) => ["QR", { type: "QR", id }],
     }),
+    updateReviewProfile: builder.mutation<
+      { message: string; reviewProfile: QRReviewProfile },
+      { id: string; profile: QRReviewProfile }
+    >({
+      query: ({ id, profile }) => ({ url: `/qrcodes/${id}/review-profile`, method: "PUT", body: profile }),
+      invalidatesTags: (_r, _e, { id }) => ["QR", { type: "QR", id }],
+    }),
   }),
 });
 
@@ -130,4 +137,5 @@ export const {
   useGetQRCodeQuery,
   useListQRScansQuery,
   useSetQRActiveMutation,
+  useUpdateReviewProfileMutation,
 } = adminQRCodesApi;
